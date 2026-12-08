@@ -8,6 +8,7 @@ import Badge from '../components/ui/Badge';
 import AddProblemModal from '../components/problems/AddProblemModal';
 import problemService from '../services/problemService';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/useAuth';
 
 const PLATFORM_STYLES = {
   LeetCode:      { bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', text: 'text-yellow-400',  dot: 'bg-yellow-400'  },
@@ -25,10 +26,12 @@ const defaultFilters = {
 };
 
 const Problems = () => {
+  const { refreshUser } = useAuth();
   const [searchParams] = useSearchParams();
   const [problems, setProblems]         = useState([]);
   const [allProblems, setAllProblems]   = useState([]); // for platform counts
   const [loading, setLoading]           = useState(true);
+  const [loadError, setLoadError]       = useState(false);
   const [formLoading, setFormLoading]   = useState(false);
   const [filters, setFilters]           = useState(() => ({
     ...defaultFilters,
@@ -52,6 +55,7 @@ const Problems = () => {
 
   const fetchProblems = useCallback(async (page = 1) => {
     setLoading(true);
+    setLoadError(false);
     try {
       const params = { page, limit: 15 };
       Object.entries(filters).forEach(([k, v]) => { if (v) params[k] = v; });
@@ -60,6 +64,9 @@ const Problems = () => {
       setProblems(res.data || []);
       setPagination(res.pagination || { page: 1, pages: 1, total: 0 });
     } catch {
+      setProblems([]);
+      setPagination({ page: 1, pages: 1, total: 0 });
+      setLoadError(true);
       toast.error('Failed to load problems');
     } finally {
       setLoading(false);
@@ -81,6 +88,7 @@ const Problems = () => {
     setFormLoading(true);
     try {
       await problemService.createProblem(data);
+      void refreshUser().catch(() => {});
       toast.success('Problem added! 🎉');
       setShowAddModal(false);
       fetchProblems(1);
@@ -97,6 +105,7 @@ const Problems = () => {
     setFormLoading(true);
     try {
       await problemService.updateProblem(selectedProblem._id, data);
+      void refreshUser().catch(() => {});
       toast.success('Problem updated!');
       setShowEditModal(false);
       setSelectedProblem(null);
@@ -112,6 +121,7 @@ const Problems = () => {
     if (!window.confirm('Delete this problem?')) return;
     try {
       await problemService.deleteProblem(id);
+      void refreshUser().catch(() => {});
       toast.success('Problem deleted');
       fetchProblems(pagination.page);
     } catch {
@@ -251,6 +261,11 @@ const Problems = () => {
             <div className="w-8 h-8 border-2 border-violet-500 border-t-transparent
                             rounded-full animate-spin" />
           </div>
+        ) : loadError ? (
+          <div className="text-center py-16" role="alert">
+            <p className="text-gray-400 mb-1">Could not load problems</p>
+            <button onClick={() => fetchProblems(1)} className="mt-3 text-violet-400 hover:text-violet-300 text-sm">Try again</button>
+          </div>
         ) : problems.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-4xl mb-3">📭</p>
@@ -291,7 +306,7 @@ const Problems = () => {
                       {/* Title */}
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2">
-                          <button
+                          <button aria-label={`Toggle favorite for ${p.title}`}
                             onClick={() => handleToggleFavorite(p)}
                             className={`text-sm flex-shrink-0 transition ${
                               p.isFavorite
@@ -361,11 +376,12 @@ const Problems = () => {
 
                       {/* Actions */}
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100
+                        <div className="flex items-center gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100
                                         transition">
                           {p.problemLink && (
                             <a
                               href={p.problemLink}
+                              aria-label={`Open problem ${p.title}`}
                               target="_blank"
                               rel="noreferrer"
                               className="text-gray-500 hover:text-blue-400 transition text-sm"
@@ -373,10 +389,12 @@ const Problems = () => {
                             >🔗</a>
                           )}
                           <button
+                            aria-label={`Edit ${p.title}`}
                             onClick={() => { setSelectedProblem(p); setShowEditModal(true); }}
                             className="text-gray-500 hover:text-violet-400 transition text-sm"
                           >✏️</button>
                           <button
+                            aria-label={`Delete ${p.title}`}
                             onClick={() => handleDelete(p._id)}
                             className="text-gray-500 hover:text-red-400 transition text-sm"
                           >🗑️</button>
@@ -539,6 +557,7 @@ const Problems = () => {
           onClose={() => setShowAutoModal(false)}
           onSaved={() => {
             fetchProblems(1);
+            void refreshUser().catch(() => {});
             problemService.getAllProblems().then((res) => setAllProblems(res.data || []));
           }}
         />

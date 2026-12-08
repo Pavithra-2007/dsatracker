@@ -86,10 +86,13 @@ const Analytics = () => {
 
   // ── Format monthly data ──────────────────────────────────────────────────
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const monthlyFormatted = (monthly || []).map((m) => ({
-    name: `${MONTHS[m._id.month - 1]} ${m._id.year}`,
-    Problems: m.count,
-  }));
+  const monthlyFormatted = (monthly || []).map((m) => {
+    const [year, month] = String(m._id).split('-').map(Number);
+    return {
+      name: MONTHS[month - 1] ? `${MONTHS[month - 1]} ${year}` : String(m._id),
+      Problems: m.count,
+    };
+  });
 
   // ── Format difficulty data ────────────────────────────────────────────────
   const difficultyFormatted = (byDifficulty || []).map((d) => ({

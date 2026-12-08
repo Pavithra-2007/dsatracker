@@ -60,8 +60,15 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('user', JSON.stringify(updatedUser));
   };
 
+  const refreshUser = async () => {
+    const data = await authService.getProfile();
+    setUser(data.data);
+    localStorage.setItem('user', JSON.stringify(data.data));
+    return data.data;
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, register, login, logout, updateUser }}>
+      <AuthContext.Provider value={{ user, loading, register, login, logout, updateUser, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
