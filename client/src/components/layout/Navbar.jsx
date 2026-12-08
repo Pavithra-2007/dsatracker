@@ -1,12 +1,19 @@
 import { useAuth } from '../../context/useAuth';
 
-const Navbar = ({ title = 'Dashboard' }) => {
+const Navbar = ({ title = 'Dashboard', menuOpen = false, onMenuClick }) => {
   const { user } = useAuth();
 
   return (
     <header className="h-16 bg-gray-900 border-b border-gray-800 flex items-center
-                       justify-between px-6 sticky top-0 z-30">
+                       justify-between px-4 md:px-6 sticky top-0 z-30">
+      <div className="flex items-center gap-3 min-w-0">
+        <button type="button" onClick={onMenuClick} aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={menuOpen} aria-controls="dashboard-navigation"
+          className="md:hidden text-gray-500 hover:text-white p-2 -ml-2 rounded-lg">
+          <span aria-hidden="true">☰</span>
+        </button>
       <h2 className="text-white font-semibold text-lg">{title}</h2>
+      </div>
 
       <div className="flex items-center gap-4">
         {/* Streak badge */}
