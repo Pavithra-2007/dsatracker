@@ -1,4 +1,5 @@
 const LEETCODE_GRAPHQL = 'https://leetcode.com/graphql';
+const REQUEST_TIMEOUT_MS = 10000;
 
 /**
  * Browser-like headers required by LeetCode.
@@ -18,24 +19,31 @@ const getHeaders = (sessionCookie) => ({
  * Safe fetch — handles HTML error pages from LeetCode gracefully.
  */
 const safeFetch = async (body, sessionCookie) => {
-  const res = await fetch(LEETCODE_GRAPHQL, {
-    method:  'POST',
-    headers: getHeaders(sessionCookie),
-    body:    JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(LEETCODE_GRAPHQL, {
+      method:  'POST',
+      headers: getHeaders(sessionCookie),
+      body:    JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`LeetCode API returned status ${res.status}`);
 
-  if (!res.ok) {
-    throw new Error(`LeetCode API returned status ${res.status}`);
+    const text = await res.text();
+
+    // LeetCode returns HTML on rate-limit or block
+    if (text.trim().startsWith('<')) {
+      throw new Error('LeetCode blocked the request. Wait a moment and try again.');
+    }
+
+    return JSON.parse(text);
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('LeetCode request timed out. Please retry.');
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-
-  const text = await res.text();
-
-  // LeetCode returns HTML on rate-limit or block
-  if (text.trim().startsWith('<')) {
-    throw new Error('LeetCode blocked the request. Wait a moment and try again.');
-  }
-
-  return JSON.parse(text);
 };
 
 /**
