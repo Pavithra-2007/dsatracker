@@ -1,6 +1,8 @@
 const Contest = require('../models/Contest');
 const { successResponse, errorResponse } = require('../utils/responseUtils');
 
+const CONTEST_FIELDS = ['name', 'platform', 'rank', 'solved', 'totalProblems', 'ratingChange', 'ratingAfter', 'date', 'notes'];
+
 const createContest = async (req, res, next) => {
   try {
     const contest = await Contest.create({ ...req.body, user: req.user._id });
@@ -21,9 +23,12 @@ const getContests = async (req, res, next) => {
 
 const updateContest = async (req, res, next) => {
   try {
+    const updates = Object.fromEntries(CONTEST_FIELDS
+      .filter((field) => req.body[field] !== undefined)
+      .map((field) => [field, req.body[field]]));
     const contest = await Contest.findOneAndUpdate(
       { _id: req.params.id, user: req.user._id },
-      req.body,
+      { $set: updates },
       { new: true, runValidators: true }
     );
     if (!contest) return errorResponse(res, 'Contest not found', 404);
@@ -46,4 +51,4 @@ const deleteContest = async (req, res, next) => {
   }
 };
 
-module.exports = { createContest, getContests, updateContest, deleteContest };
+module.exports = { createContest, getContests, updateContest, deleteContest, CONTEST_FIELDS };

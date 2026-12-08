@@ -9,15 +9,17 @@ const {
 } = require('../controllers/contestController');
 
 const { protect } = require('../middleware/auth');
+const validate = require('../middleware/validate');
+const { contestCreateValidator, contestUpdateValidator } = require('../validators/contestValidator');
 
 router.use(protect);
 
 router.route('/')
   .get(getContests)
-  .post(createContest);
+  .post(contestCreateValidator, validate, createContest);
 
 router.route('/:id')
-  .put(updateContest)
+  .put(contestUpdateValidator, validate, updateContest)
   .delete(deleteContest);
 
 module.exports = router;

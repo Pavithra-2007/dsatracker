@@ -5,6 +5,8 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
+const mongoose = require('mongoose');
+const { createHealthCheck } = require('./utils/healthCheck');
 
 const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
@@ -19,8 +21,6 @@ const contestRoutes = require('./routes/contestRoutes');
 const fetchRoutes = require('./routes/fetchRoutes');
 const syncRoutes = require('./routes/syncRoutes');
 const app = express();
-
-connectDB();
 
 app.use(helmet());
 app.use(cors({
@@ -43,7 +43,7 @@ const authLimiter = rateLimit({
 });
 
 app.use('/api', globalLimiter);
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
@@ -51,14 +51,8 @@ if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
-app.get('/health', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'DSA Tracker API is running 🚀',
-    environment: process.env.NODE_ENV,
-    timestamp: new Date().toISOString(),
-  });
-});
+const healthCheck = createHealthCheck(mongoose.connection);
+app.get('/health', healthCheck);
 
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/problems', problemRoutes);
@@ -78,18 +72,31 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 5000;
-const server = app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`);
-});
+const startServer = async () => {
+  await connectDB();
+  const PORT = process.env.PORT || 5000;
+  const server = app.listen(PORT, () => {
+    console.log(`🚀 Server running on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`);
+  });
 
-process.on('unhandledRejection', (err) => {
-  console.error('❌ Unhandled rejection:', err.message);
-  server.close(() => process.exit(1));
-});
+  process.on('unhandledRejection', (err) => {
+    console.error('❌ Unhandled rejection:', err.message);
+    server.close(() => process.exit(1));
+  });
 
-process.on('SIGTERM', () => {
-  server.close(() => process.exit(0));
-});
+  process.on('SIGTERM', () => {
+    server.close(() => process.exit(0));
+  });
+  return server;
+};
+
+if (require.main === module) {
+  startServer().catch((error) => {
+    console.error('❌ Server startup failed:', error.message);
+    process.exit(1);
+  });
+}
 
 module.exports = app;
+module.exports.startServer = startServer;
+module.exports.healthCheck = healthCheck;

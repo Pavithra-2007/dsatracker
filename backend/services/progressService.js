@@ -22,6 +22,21 @@ const dayKey = (value, timeZone = APP_TIME_ZONE) => {
 };
 
 const dateFromDayKey = (key) => new Date(`${key}T00:00:00.000Z`);
+const dateFromDayKeyInTimeZone = (key, timeZone = APP_TIME_ZONE) => {
+  const [year, month, day] = key.split('-').map(Number);
+  const target = Date.UTC(year, month - 1, day);
+  let timestamp = target;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(timestamp));
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    const represented = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), Number(values.hour), Number(values.minute), Number(values.second));
+    timestamp += target - represented;
+  }
+  return new Date(timestamp);
+};
 const dayNumber = (key) => Date.parse(`${key}T00:00:00.000Z`) / 86400000;
 
 const summarizeStreak = (keys, now = new Date(), timeZone = APP_TIME_ZONE) => {
@@ -169,4 +184,4 @@ const reconcileActivity = async (userId) => {
   }
 };
 
-module.exports = { APP_TIME_ZONE, dayKey, dateFromDayKey, summarizeStreak, getProgressSummary, reconcileActivity };
+module.exports = { APP_TIME_ZONE, dayKey, dateFromDayKey, dateFromDayKeyInTimeZone, summarizeStreak, getProgressSummary, reconcileActivity };
