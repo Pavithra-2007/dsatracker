@@ -8,10 +8,14 @@ const Problem = require('../models/Problem');
 const Activity = require('../models/Activity');
 const Revision = require('../models/Revision');
 const progressService = require('../services/progressService');
-const { normalizeAndDeduplicate, buildSolveDateUpdates } = require('../services/leetcodeImportService');
+const { normalizeAndDeduplicate, buildSolveDateUpdates, calculateContestRatingChanges } = require('../services/leetcodeImportService');
 const { problemValidator, problemUpdateValidator } = require('../validators/problemValidator');
 const { protect } = require('../middleware/auth');
 const { sendTokenResponse } = require('../utils/tokenUtils');
+const { contestCreateValidator, contestUpdateValidator } = require('../validators/contestValidator');
+const { profileUpdateValidator } = require('../validators/profileValidator');
+const { getPeriodKeys } = require('../controllers/goalController');
+const { createHealthCheck } = require('../utils/healthCheck');
 
 const validate = async (chain, req) => {
   for (const rule of chain) await rule.run(req);
@@ -113,6 +117,17 @@ test('LeetCode resync refreshes known historical dates for existing solved recor
   }], existing);
   assert.equal(normalized.problems.length, 0);
   assert.deepEqual(buildSolveDateUpdates(normalized.records, existing), [{ _id: 'existing-id', dateSolved: actualDate }]);
+});
+
+test('contest rating changes use the full chronological history before filtering', () => {
+  const changes = calculateContestRatingChanges([
+    { name: 'later', date: '2026-11-20', ratingAfter: 1200 },
+    { name: 'earlier', date: '2026-11-10', ratingAfter: 1150 },
+    { name: 'middle', date: '2026-11-15', ratingAfter: 1175 },
+  ]);
+  assert.deepEqual(changes.map(({ name, ratingChange }) => [name, ratingChange]), [
+    ['earlier', 0], ['middle', 25], ['later', 25],
+  ]);
 });
 
 test('problem create and update validation accept allowed input and reject unsafe values', async () => {
@@ -246,4 +261,39 @@ test('login token is issued only as an HttpOnly cookie, not in the response body
   assert.equal(cookie.options.httpOnly, true);
   assert.equal(responseBody.token, undefined);
   assert.equal(responseBody.user.email, 'user@example.com');
+});
+
+test('contest and profile validators reject unsafe or malformed fields', async () => {
+  const invalidContest = { body: { name: 'Contest', platform: 'LeetCode', date: '2026-11-20', user: 'other-user' } };
+  assert.ok((await validate(contestCreateValidator, invalidContest)).length > 0);
+  assert.ok((await validate(contestUpdateValidator, { body: { ratingAfter: -1 } })).length > 0);
+  assert.deepEqual(await validate(profileUpdateValidator, { body: { name: 'Ada', avatar: 'https://example.com/avatar.png' } }), []);
+  assert.ok((await validate(profileUpdateValidator, { body: { avatar: 'javascript:alert(1)' } })).length > 0);
+  assert.ok((await validate(profileUpdateValidator, { body: { name: 'x'.repeat(51) } })).length > 0);
+});
+
+test('goal period boundaries use APP_TIME_ZONE calendar days', () => {
+  const daily = getPeriodKeys('daily', new Date('2026-12-08T18:45:00.000Z'));
+  assert.equal(daily.period.toISOString(), '2026-12-08T18:30:00.000Z');
+  assert.equal(daily.periodEnd.toISOString(), '2026-12-09T18:30:00.000Z');
+  const monthly = getPeriodKeys('monthly', new Date('2026-02-15T12:00:00.000Z'));
+  assert.equal(monthly.period.toISOString(), '2026-01-31T18:30:00.000Z');
+  assert.equal(monthly.periodEnd.toISOString(), '2026-02-28T18:30:00.000Z');
+});
+
+test('health check reports unavailable until the database is connected', () => {
+  const invoke = (readyState) => {
+    let status;
+    let body;
+    const handler = createHealthCheck({ readyState });
+    handler({}, {
+      status(code) { status = code; return this; },
+      json(value) { body = value; return this; },
+    });
+    return { status, body };
+  };
+  assert.equal(invoke(0).status, 503);
+  assert.equal(invoke(0).body.success, false);
+  assert.equal(invoke(1).status, 200);
+  assert.equal(invoke(1).body.success, true);
 });
