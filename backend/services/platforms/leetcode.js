@@ -5,6 +5,22 @@
  */
 
 const LEETCODE_GRAPHQL = 'https://leetcode.com/graphql';
+const REQUEST_TIMEOUT_MS = 10000;
+
+const fetchLeetCode = async (options) => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(LEETCODE_GRAPHQL, { ...options, signal: controller.signal });
+    if (!response.ok) throw new Error('Failed to connect to LeetCode API');
+    return await response.json();
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('LeetCode request timed out. Please retry.');
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+};
 
 /**
  * Fetch problem by slug or problem number.
@@ -49,7 +65,7 @@ const resolveSlugFromNumber = async (questionFrontendId) => {
     }
   `;
 
-  const response = await fetch(LEETCODE_GRAPHQL, {
+  const data = await fetchLeetCode({
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -65,11 +81,6 @@ const resolveSlugFromNumber = async (questionFrontendId) => {
     }),
   });
 
-  if (!response.ok) {
-    throw new Error('Failed to connect to LeetCode API');
-  }
-
-  const data = await response.json();
   const questions = data?.data?.problemsetQuestionList?.questions;
 
   if (!questions || questions.length === 0) {
@@ -109,7 +120,7 @@ const fetchBySlug = async (slug) => {
     }
   `;
 
-  const response = await fetch(LEETCODE_GRAPHQL, {
+  const data = await fetchLeetCode({
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -121,11 +132,6 @@ const fetchBySlug = async (slug) => {
     }),
   });
 
-  if (!response.ok) {
-    throw new Error('Failed to connect to LeetCode API');
-  }
-
-  const data = await response.json();
   const question = data?.data?.question;
 
   if (!question) {
@@ -194,7 +200,7 @@ const mapLeetCodeTopic = (topicTags) => {
     if (TAG_MAP[tag.name]) return TAG_MAP[tag.name];
   }
 
-  return 'Arrays'; // default fallback
+  return 'Uncategorized';
 };
 
 module.exports = { fetchProblem };

@@ -1,7 +1,7 @@
 const { fetchSolvedProblems, fetchContestHistory } = require('../services/platforms/leetcodeSync');
 const { generateRevisionSchedule } = require('../services/revisionService');
 const { reconcileActivity } = require('../services/progressService');
-const { normalizeAndDeduplicate, buildSolveDateUpdates } = require('../services/leetcodeImportService');
+const { normalizeAndDeduplicate, buildSolveDateUpdates, calculateContestRatingChanges } = require('../services/leetcodeImportService');
 
 const Problem  = require('../models/Problem');
 const Revision = require('../models/Revision');
@@ -200,14 +200,11 @@ const syncContests = async (req, res, next) => {
 
     const existingNames = new Set(existing.map((c) => c.name));
 
-    const newContests = fetched.filter((c) => !existingNames.has(c.name));
+    const withRatingChanges = calculateContestRatingChanges(fetched);
+    const newContests = withRatingChanges.filter((c) => !existingNames.has(c.name));
     const skipped = fetched.length - newContests.length;
 
-    // Calculate rating changes between consecutive contests
-    const sorted = [...newContests].sort((a, b) => new Date(a.date) - new Date(b.date));
-    for (let i = 1; i < sorted.length; i++) {
-      sorted[i].ratingChange = Math.round(sorted[i].ratingAfter - sorted[i - 1].ratingAfter);
-    }
+    const sorted = newContests;
 
     // Save new contests
     const saved = [];

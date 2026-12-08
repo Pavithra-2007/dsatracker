@@ -45,4 +45,15 @@ const buildSolveDateUpdates = (records, existingProblems) => {
   });
 };
 
-module.exports = { normalizeAndDeduplicate, buildSolveDateUpdates };
+const calculateContestRatingChanges = (contests) => {
+  const sorted = [...contests].sort((a, b) => new Date(a.date) - new Date(b.date));
+  return sorted.map((contest, index) => ({
+    ...contest,
+    ratingChange: index === 0 || contest.ratingAfter == null || sorted[index - 1]?.ratingAfter == null
+      || !Number.isFinite(Number(contest.ratingAfter)) || !Number.isFinite(Number(sorted[index - 1]?.ratingAfter))
+      ? 0
+      : Math.round(Number(contest.ratingAfter) - Number(sorted[index - 1].ratingAfter)),
+  }));
+};
+
+module.exports = { normalizeAndDeduplicate, buildSolveDateUpdates, calculateContestRatingChanges };
