@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import ProgressBar from '../components/ui/ProgressBar';
 import CodingProfiles from '../components/profile/CodingProfiles';
-import LeetCodeSync from '../components/profile/LeetCodeSync';
 import { useAuth } from '../context/useAuth';
 import goalService from '../services/goalService';
 import authService from '../services/authService';
@@ -92,19 +91,6 @@ const Profile = () => {
       toast.error('Failed to update goals');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const refreshProfileData = async () => {
-    try {
-      const [profile, goalData] = await Promise.all([
-        authService.getProfile(),
-        goalService.getGoals(),
-      ]);
-      updateUser(profile.data);
-      setGoals(goalData.data || []);
-    } catch {
-      toast.error('Profile synced, but displayed stats could not be refreshed');
     }
   };
 
@@ -325,14 +311,6 @@ const Profile = () => {
       {/* ── Row 3: Coding Profiles ───────────────────────────────────── */}
       <div className="mb-4">
         <CodingProfiles user={user} updateUser={updateUser} />
-      </div>
-
-      {/* ── Row 4: LeetCode Sync ─────────────────────────────────────── */}
-      <div>
-        <LeetCodeSync
-          savedUsername={user?.codingProfiles?.leetcode?.username || ''}
-          onSynced={refreshProfileData}
-        />
       </div>
 
     </DashboardLayout>

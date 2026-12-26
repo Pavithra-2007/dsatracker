@@ -20,6 +20,7 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const contestRoutes = require('./routes/contestRoutes');
 const fetchRoutes = require('./routes/fetchRoutes');
 const syncRoutes = require('./routes/syncRoutes');
+const platformRoutes = require('./routes/platformRoutes');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -86,6 +87,7 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/contests', contestRoutes);
 app.use('/api/fetch', fetchRoutes);
 app.use('/api/sync', syncRoutes);
+app.use('/api/sync', platformRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

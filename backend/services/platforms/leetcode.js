@@ -203,4 +203,4 @@ const mapLeetCodeTopic = (topicTags) => {
   return 'Uncategorized';
 };
 
-module.exports = { fetchProblem };
+module.exports = { fetchProblem, mapLeetCodeTopic };
