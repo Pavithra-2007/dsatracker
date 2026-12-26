@@ -88,9 +88,9 @@ const difficultyColor = (difficulty) => {
   }
 };
 
-const PlatformIcon = ({ key }) => {
-  const p = platformByKey(key);
-  if (key === 'github') {
+const PlatformIcon = ({ platformKey }) => {
+  const p = platformByKey(platformKey);
+  if (platformKey === 'github') {
     return (
       <svg
         className={`w-7 h-7 ${p.iconText}`}
@@ -482,7 +482,7 @@ const CodingProfiles = ({ updateUser }) => {
       >
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3">
-            <PlatformIcon key={key} />
+            <PlatformIcon platformKey={key} />
             <div>
               <p className={`text-sm font-medium ${connected ? p.iconText : 'text-gray-400'}`}>
                 {p.label}
