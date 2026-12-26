@@ -60,7 +60,7 @@ const PLATFORMS = [
 const platformByKey = (key) => PLATFORMS.find((p) => p.key === key);
 
 const formatDate = (value) => {
-  if (!value) return 'â€”';
+  if (!value) return '-';
   return new Date(value).toLocaleDateString('en-IN', {
     day: 'numeric', month: 'short', year: 'numeric',
   });
@@ -124,7 +124,7 @@ const submissionRow = ({ title, difficulty, dateSolved }) => (
     <div className="truncate flex-1 pr-2">{title}</div>
     <div className="flex items-center gap-2 min-w-0">
       <span className={`font-medium text-xs ${difficultyColor(difficulty)}`}>
-        {difficulty || 'â€”'}
+        {difficulty || '-'}
       </span>
       <span className="text-gray-500 text-[10px]">{formatDate(dateSolved)}</span>
     </div>
@@ -283,7 +283,7 @@ const CodingProfiles = ({ updateUser }) => {
             className="flex-1 sm:flex-auto items-center gap-1.5 text-xs bg-gray-800
                        hover:bg-gray-700 text-gray-300 px-3 py-2 rounded-lg transition"
           >
-            Open â†—
+            Open -
           </a>
         )}
         <button
@@ -328,9 +328,9 @@ const CodingProfiles = ({ updateUser }) => {
 
         {ranking && (
           <p className="text-gray-400 text-xs mt-0.5">
-            Contest rating: {ranking.rating ?? 'â€”'} &middot;
-            Global rank: {ranking.globalRanking ?? ranking.ranking ?? 'â€”'} &middot;
-            Top {ranking.topPercentage ?? 'â€”'}%
+            Contest rating: {ranking.rating ?? '-'} &middot;
+            Global rank: {ranking.globalRanking ?? ranking.ranking ?? '-'} &middot;
+            Top {ranking.topPercentage ?? '-'}%
           </p>
         )}
 
@@ -347,8 +347,8 @@ const CodingProfiles = ({ updateUser }) => {
           <p className="text-green-400 text-xs">{data.importedRecent} new problems imported this sync.</p>
         )}
 
-        <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 text-xs text-amber-200/90 leading-relaxed">
-          Only recent accepted submissions are imported automatically â€” LeetCode does not expose a full public solved list.
+        <div className="bg-yellow-100 border border-yellow-300 rounded-lg p-3 text-xs text-yellow-900 leading-relaxed">
+          Only recent accepted submissions are imported automatically - LeetCode does not expose a full public solved list.
           Add older problems manually on the Problems page.
         </div>
       </div>
@@ -363,11 +363,11 @@ const CodingProfiles = ({ updateUser }) => {
       <div className="space-y-3">
         <div className="flex items-center justify-between mb-2">
           <span className="text-gray-500 text-xs">Rating</span>
-          <span className="text-2xl font-bold text-white">{data.rating ?? 'â€”'}</span>
-          <span className="text-xs font-medium text-gray-400">Max {data.maxRating ?? 'â€”'}</span>
+          <span className="text-2xl font-bold text-white">{data.rating ?? '-'}</span>
+          <span className="text-xs font-medium text-gray-400">Max {data.maxRating ?? '-'}</span>
         </div>
         <p className="text-gray-400 text-xs">
-          Rank: {data.rank ?? 'â€”'} &middot; Max: {data.maxRank ?? 'â€”'}
+          Rank: {data.rank ?? '-'} &middot; Max: {data.maxRank ?? '-'}
         </p>
         <p className="text-gray-400 text-xs mt-1">
           Accepted submissions: {data.acceptedCount ?? 0}
@@ -455,13 +455,66 @@ const CodingProfiles = ({ updateUser }) => {
     );
   };
 
+  const gfgContent = (profile) => {
+    const data = profile.data || {};
+    if (!data.available) return linkOnlyContent();
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2">
+          {data.totalSolved != null && statBox({ label: 'Problems Solved', value: data.totalSolved, color: 'text-white' })}
+          {data.codingScore != null && statBox({ label: 'Coding Score', value: data.codingScore, color: 'text-white' })}
+        </div>
+        {data.difficulty ? (
+          <div className="grid grid-cols-3 gap-2">
+            {['easy', 'medium', 'hard'].map((d) => statBox({
+              label: d[0].toUpperCase() + d.slice(1),
+              value: data.difficulty[d] ?? 0,
+              color: 'text-white',
+            }))}
+          </div>
+        ) : (
+          <p className="text-gray-500 text-xs italic">
+            Difficulty breakdown is not exposed by the public GeeksforGeeks profile page today.
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  const hackerrankContent = (profile) => {
+    const data = profile.data || {};
+    if (!data.available) return linkOnlyContent();
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2">
+          {data.totalStars != null && statBox({ label: 'Total Stars', value: data.totalStars, color: 'text-white' })}
+          {data.solved != null && statBox({ label: 'Problems Solved', value: data.solved, color: 'text-white' })}
+        </div>
+        {data.badges?.length > 0 && (
+          <div className="space-y-1.5 max-h-48 overflow-y-auto">
+            {data.badges.map((badge) => (
+              <div key={badge.name}
+                className="flex items-center justify-between text-xs bg-gray-800/40 rounded-lg px-3 py-2">
+                <div className="truncate flex-1 pr-2">{badge.name}</div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-gray-500 text-[10px]">{badge.stars}/{badge.totalStars} stars</span>
+                  <span className="text-gray-500 text-[10px]">solved: {badge.solved}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderCardContent = (key, profile) => {
     switch (key) {
       case 'leetcode': return leetCodeContent(profile);
       case 'codeforces': return codeforcesContent(profile);
       case 'github': return githubContent(profile);
-      case 'gfg':
-      case 'hackerrank': return linkOnlyContent();
+      case 'gfg': return gfgContent(profile);
+      case 'hackerrank': return hackerrankContent(profile);
       default: return null;
     }
   };
@@ -549,7 +602,7 @@ const CodingProfiles = ({ updateUser }) => {
                 onClick={() => navigate('/problems')}
                 className="w-full mt-2 text-xs text-yellow-400 hover:text-yellow-300 underline underline-offset-4 transition"
               >
-                âž• Add older problem manually
+                * Add older problem manually
               </button>
             )}
           </>
@@ -564,7 +617,7 @@ const CodingProfiles = ({ updateUser }) => {
         <div>
           <h3 className="text-white font-semibold text-lg">ðŸ–¥ï¸ Coding Profiles</h3>
           <p className="text-gray-500 text-xs mt-0.5">
-            Enter a username or profile URL and click Connect. Data is fetched publicly from the backend â€” no session cookie needed.
+            Enter a username or profile URL and click Connect. Data is fetched publicly from the backend - no session cookie needed.
           </p>
         </div>
       </div>

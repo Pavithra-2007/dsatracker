@@ -2,14 +2,16 @@ const { fetchLeetCodeProfile } = require('./platforms/profiles/leetcodeProfile')
 const { fetchCodeforcesProfile } = require('./platforms/profiles/codeforces');
 const { fetchGitHubProfile } = require('./platforms/profiles/github');
 const { fetchLinkOnlyProfile } = require('./platforms/profiles/linkOnly');
+const { fetchGeeksforGeeksProfile } = require('./platforms/profiles/geeksforgeeks');
+const { fetchHackerRankProfile } = require('./platforms/profiles/hackerrank');
 const { invalidInput, upstream } = require('../utils/platformErrors');
 
 const PLATFORM_FETCHERS = {
   leetcode: fetchLeetCodeProfile,
   codeforces: fetchCodeforcesProfile,
   github: fetchGitHubProfile,
-  gfg: fetchLinkOnlyProfile,
-  hackerrank: fetchLinkOnlyProfile,
+  gfg: fetchGeeksforGeeksProfile,
+  hackerrank: fetchHackerRankProfile,
 };
 
 const PLATFORM_DOMAINS = {

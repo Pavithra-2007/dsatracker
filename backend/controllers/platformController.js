@@ -1,6 +1,6 @@
 ﻿const CodingProfile = require('../models/CodingProfile');
 const User = require('../models/User');
-const { fetchPlatformProfile, PLATFORM_BASE_URLS }
+const { fetchPlatformProfile, PLATFORM_BASE_URLS, resolveHandle }
   = require('../services/platformFetcher');
 const { importLeetCodeProblems } = require('../services/leetcodeImportService');
 const { successResponse, errorResponse } = require('../utils/responseUtils');
@@ -50,10 +50,46 @@ const syncUserCodingProfiles = async (userId) => {
 const buildProfile = async (userId, platform, identifier) => {
   const existing = await CodingProfile.findOne({ user: userId, platform }).lean();
   let fetched;
+  let fetchError = null;
   try {
     fetched = await fetchPlatformProfile(platform, identifier);
   } catch (error) {
-    return { error, existing };
+    fetchError = error;
+  }
+
+  // GFG/HackerRank: if the profile exists but stats are unavailable (upstream/rate
+  // limit/timeout), still save the link-only card instead of failing the connect.
+  if (fetchError && (platform === 'gfg' || platform === 'hackerrank')) {
+    if (fetchError.statusCode === 400 || fetchError.statusCode === 404) {
+      return { error: fetchError, existing };
+    }
+    let username = '';
+    try {
+      username = resolveHandle(platform, identifier);
+      const url = PLATFORM_BASE_URLS[platform](username);
+      const profile = await CodingProfile.findOneAndUpdate(
+        { user: userId, platform },
+        {
+          $set: {
+            username,
+            url,
+            data: { available: false, note: 'Statistics could not be fetched; showing the profile link only.' },
+            lastSynced: new Date(),
+            lastAttempt: new Date(),
+            error: null,
+            private: false,
+          },
+        },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      ).lean();
+      return { profile, importSummary: null, linkOnlyFallback: true };
+    } catch {
+      return { error: fetchError, existing };
+    }
+  }
+
+  if (fetchError) {
+    return { error: fetchError, existing };
   }
 
   let importSummary = null;
