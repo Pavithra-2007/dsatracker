@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import authService from '../../services/authService';
 import platformService from '../../services/platformService';
@@ -29,8 +29,8 @@ const PLATFORMS = [
     key: 'github',
     label: 'GitHub',
     monogram: 'GH',
-    iconText: 'text-gray-200',
-    iconBg: 'bg-gray-500/15',
+    iconText: 'text-white',
+    iconBg: 'bg-gray-700',
     accent: 'border-gray-500/30',
     bg: 'bg-gray-500/5',
     placeholder: 'GitHub username or profile URL',
@@ -49,8 +49,8 @@ const PLATFORMS = [
     key: 'hackerrank',
     label: 'HackerRank',
     monogram: 'HR',
-    iconText: 'text-teal-300',
-    iconBg: 'bg-teal-500/15',
+    iconText: 'text-white',
+    iconBg: 'bg-teal-600/40',
     accent: 'border-teal-500/30',
     bg: 'bg-teal-500/5',
     placeholder: 'HackerRank username or profile URL',
@@ -60,7 +60,7 @@ const PLATFORMS = [
 const platformByKey = (key) => PLATFORMS.find((p) => p.key === key);
 
 const formatDate = (value) => {
-  if (!value) return '—';
+  if (!value) return 'â€”';
   return new Date(value).toLocaleDateString('en-IN', {
     day: 'numeric', month: 'short', year: 'numeric',
   });
@@ -124,7 +124,7 @@ const submissionRow = ({ title, difficulty, dateSolved }) => (
     <div className="truncate flex-1 pr-2">{title}</div>
     <div className="flex items-center gap-2 min-w-0">
       <span className={`font-medium text-xs ${difficultyColor(difficulty)}`}>
-        {difficulty || '—'}
+        {difficulty || 'â€”'}
       </span>
       <span className="text-gray-500 text-[10px]">{formatDate(dateSolved)}</span>
     </div>
@@ -283,7 +283,7 @@ const CodingProfiles = ({ updateUser }) => {
             className="flex-1 sm:flex-auto items-center gap-1.5 text-xs bg-gray-800
                        hover:bg-gray-700 text-gray-300 px-3 py-2 rounded-lg transition"
           >
-            Open ↗
+            Open â†—
           </a>
         )}
         <button
@@ -328,9 +328,9 @@ const CodingProfiles = ({ updateUser }) => {
 
         {ranking && (
           <p className="text-gray-400 text-xs mt-0.5">
-            Contest rating: {ranking.rating ?? '—'} &middot;
-            Global rank: {ranking.globalRanking ?? ranking.ranking ?? '—'} &middot;
-            Top {ranking.topPercentage ?? '—'}%
+            Contest rating: {ranking.rating ?? 'â€”'} &middot;
+            Global rank: {ranking.globalRanking ?? ranking.ranking ?? 'â€”'} &middot;
+            Top {ranking.topPercentage ?? 'â€”'}%
           </p>
         )}
 
@@ -348,7 +348,7 @@ const CodingProfiles = ({ updateUser }) => {
         )}
 
         <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 text-xs text-amber-200/90 leading-relaxed">
-          Only recent accepted submissions are imported automatically — LeetCode does not expose a full public solved list.
+          Only recent accepted submissions are imported automatically â€” LeetCode does not expose a full public solved list.
           Add older problems manually on the Problems page.
         </div>
       </div>
@@ -363,11 +363,11 @@ const CodingProfiles = ({ updateUser }) => {
       <div className="space-y-3">
         <div className="flex items-center justify-between mb-2">
           <span className="text-gray-500 text-xs">Rating</span>
-          <span className="text-2xl font-bold text-white">{data.rating ?? '—'}</span>
-          <span className="text-xs font-medium text-gray-400">Max {data.maxRating ?? '—'}</span>
+          <span className="text-2xl font-bold text-white">{data.rating ?? 'â€”'}</span>
+          <span className="text-xs font-medium text-gray-400">Max {data.maxRating ?? 'â€”'}</span>
         </div>
         <p className="text-gray-400 text-xs">
-          Rank: {data.rank ?? '—'} &middot; Max: {data.maxRank ?? '—'}
+          Rank: {data.rank ?? 'â€”'} &middot; Max: {data.maxRank ?? 'â€”'}
         </p>
         <p className="text-gray-400 text-xs mt-1">
           Accepted submissions: {data.acceptedCount ?? 0}
@@ -430,7 +430,7 @@ const CodingProfiles = ({ updateUser }) => {
                 <div className="truncate flex-1 pr-2">{repo.name}</div>
                 <div className="flex items-center gap-2 min-w-0">
                   {repo.stars > 0 && (
-                    <span className="text-gray-500 text-[10px]">⭐ {repo.stars}</span>
+                    <span className="text-gray-500 text-[10px]">â­ {repo.stars}</span>
                   )}
                   {repo.language && (
                     <span className="text-gray-600 text-[10px]">{repo.language}</span>
@@ -444,15 +444,13 @@ const CodingProfiles = ({ updateUser }) => {
     );
   };
 
-  const linkOnlyContent = (profile) => {
-    const data = profile.data || {};
+  const linkOnlyContent = () => {
     return (
       <div className="space-y-3">
         <p className="text-gray-400 text-xs">
           Profile link saved. Public metrics are not available from a reliable public source,
           so no stats are shown (no fake data is used).
         </p>
-        {data.note && <p className="text-gray-500 text-xs italic">{data.note}</p>}
       </div>
     );
   };
@@ -463,7 +461,7 @@ const CodingProfiles = ({ updateUser }) => {
       case 'codeforces': return codeforcesContent(profile);
       case 'github': return githubContent(profile);
       case 'gfg':
-      case 'hackerrank': return linkOnlyContent(profile);
+      case 'hackerrank': return linkOnlyContent();
       default: return null;
     }
   };
@@ -498,16 +496,6 @@ const CodingProfiles = ({ updateUser }) => {
             </div>
           </div>
 
-          {connected && (
-            <button
-              onClick={() => handleDisconnect(key)}
-              disabled={keyBusy(key)}
-              className="text-xs bg-gray-800 hover:bg-gray-700 disabled:opacity-50
-                         text-gray-400 px-2 py-1.5 rounded-lg transition"
-            >
-              {busy[key] === 'disconnect' ? '...' : 'Disconnect'}
-            </button>
-          )}
         </div>
 
         {/* Loading / Connect input */}
@@ -561,7 +549,7 @@ const CodingProfiles = ({ updateUser }) => {
                 onClick={() => navigate('/problems')}
                 className="w-full mt-2 text-xs text-yellow-400 hover:text-yellow-300 underline underline-offset-4 transition"
               >
-                ➕ Add older problem manually
+                âž• Add older problem manually
               </button>
             )}
           </>
@@ -574,9 +562,9 @@ const CodingProfiles = ({ updateUser }) => {
     <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h3 className="text-white font-semibold text-lg">🖥️ Coding Profiles</h3>
+          <h3 className="text-white font-semibold text-lg">ðŸ–¥ï¸ Coding Profiles</h3>
           <p className="text-gray-500 text-xs mt-0.5">
-            Enter a username or profile URL and click Connect. Data is fetched publicly from the backend — no session cookie needed.
+            Enter a username or profile URL and click Connect. Data is fetched publicly from the backend â€” no session cookie needed.
           </p>
         </div>
       </div>
@@ -589,3 +577,9 @@ const CodingProfiles = ({ updateUser }) => {
 };
 
 export default CodingProfiles;
+
+
+
+
+
+

@@ -1,4 +1,4 @@
-const CodingProfile = require('../models/CodingProfile');
+﻿const CodingProfile = require('../models/CodingProfile');
 const User = require('../models/User');
 const { fetchPlatformProfile, PLATFORM_BASE_URLS }
   = require('../services/platformFetcher');
@@ -15,18 +15,21 @@ const PLATFORM_LABELS = {
   hackerrank: 'HackerRank',
 };
 
-const toPublic = (profile) => ({
-  _id: profile._id,
-  platform: profile.platform,
-  username: profile.username,
-  url: profile.url,
-  data: profile.data,
-  lastSynced: profile.lastSynced,
-  lastAttempt: profile.lastAttempt,
-  error: profile.error,
-  private: profile.private,
-  updatedAt: profile.updatedAt,
-});
+const toPublic = (profile) => {
+  const username = profile && profile.username === 'profile' ? '' : (profile ? profile.username : '');
+  return {
+    _id: profile ? profile._id : null,
+    platform: profile ? profile.platform : null,
+    username,
+    url: username ? (profile ? profile.url : '') : '',
+    data: username ? (profile ? profile.data : null) : null,
+    lastSynced: username ? (profile ? profile.lastSynced : null) : null,
+    lastAttempt: profile ? profile.lastAttempt : null,
+    error: profile ? profile.error : null,
+    private: profile ? profile.private : false,
+    updatedAt: profile ? profile.updatedAt : null,
+  };
+};
 
 const syncUserCodingProfiles = async (userId) => {
   const user = await User.findById(userId).lean();
@@ -35,9 +38,10 @@ const syncUserCodingProfiles = async (userId) => {
   const codingProfiles = {};
   for (const platform of PLATFORMS) {
     const record = profileRecords.find((p) => p.platform === platform);
+    const username = record && record.username !== 'profile' ? record.username : '';
     codingProfiles[platform] = {
-      username: record ? record.username : '',
-      url: record ? record.url : '',
+      username,
+      url: username ? record.url : '',
     };
   }
   await User.findByIdAndUpdate(userId, { codingProfiles }, { new: true });
@@ -60,8 +64,8 @@ const buildProfile = async (userId, platform, identifier) => {
   const data = {
     ...fetched.data,
     ...(platform === 'leetcode' ? {
-      importedRecent: importSummary?.imported ?? 0,
-      skippedRecent: importSummary?.skipped ?? 0,
+      importedRecent: importSummary ? (importSummary.imported || 0) : 0,
+      skippedRecent: importSummary ? (importSummary.skipped || 0) : 0,
     } : {}),
   };
 
@@ -84,6 +88,19 @@ const buildProfile = async (userId, platform, identifier) => {
   return { profile, importSummary };
 };
 
+const failWithExisting = async (userId, platform, error, existing, res) => {
+  await CodingProfile.findOneAndUpdate(
+    { user: userId, platform },
+    { $set: { error: error.message, lastAttempt: new Date() } }
+  );
+  return res.status(error.statusCode || 502).json({
+    success: false,
+    message: error.message,
+    profile: { ...toPublic(existing), error: error.message, lastAttempt: new Date() },
+    keptOldData: true,
+  });
+};
+
 const getPlatforms = async (req, res, next) => {
   try {
     const profiles = await CodingProfile.find({ user: req.user._id }).lean();
@@ -93,6 +110,7 @@ const getPlatforms = async (req, res, next) => {
       'Coding profiles loaded'
     );
   } catch (error) {
+    console.error('[platform] getPlatforms failed:', error);
     next(error);
   }
 };
@@ -114,7 +132,13 @@ const connectPlatform = async (req, res, next) => {
     try {
       const result = await buildProfile(req.user._id, platform, identifier);
       if (result.error) {
-        return failWithExisting(req.user._id, platform, result.error, existing, res);
+        if (existing) {
+          return failWithExisting(req.user._id, platform, result.error, existing, res);
+        }
+        console.error(`[platform:${platform}] connect failed:`, result.error);
+        const status = result.error.statusCode || 500;
+        const message = result.error.statusCode ? result.error.message : 'Something went wrong. Please try again.';
+        return res.status(status).json({ success: false, message, keptOldData: false });
       }
 
       await syncUserCodingProfiles(req.user._id);
@@ -124,28 +148,19 @@ const connectPlatform = async (req, res, next) => {
         `Connected to ${PLATFORM_LABELS[platform]}.`
       );
     } catch (error) {
-      if (existing && error.statusCode) {
+      console.error(`[platform:${platform}] connect failed:`, error);
+      if (existing && error && error.statusCode) {
         return failWithExisting(req.user._id, platform, error, existing, res);
       }
-      throw error;
+      const status = error && error.statusCode ? error.statusCode : 500;
+      const message = error && error.statusCode ? error.message : 'Something went wrong. Please try again.';
+      return res.status(status).json({ success: false, message, keptOldData: false });
     }
   } catch (error) {
+    console.error(`[platform] connectPlatform error:`, error);
     next(error);
   }
 };
-
-const failWithExisting = async (userId, platform, error, existing, res) => {
-    await CodingProfile.findOneAndUpdate(
-      { user: userId, platform },
-      { $set: { error: error.message, lastAttempt: new Date() } }
-    );
-    return res.status(error.statusCode || 502).json({
-      success: false,
-      message: error.message,
-      profile: { ...toPublic(existing), error: error.message, lastAttempt: new Date() },
-      keptOldData: true,
-    });
-  };
 
 const refreshPlatform = async (req, res, next) => {
   try {
@@ -155,7 +170,7 @@ const refreshPlatform = async (req, res, next) => {
     }
 
     const existing = await CodingProfile.findOne({ user: req.user._id, platform }).lean();
-    if (!existing || !existing.username) {
+    if (!existing || !existing.username || existing.username === 'profile') {
       return errorResponse(res, 'This platform is not connected yet.', 404);
     }
 
@@ -172,9 +187,11 @@ const refreshPlatform = async (req, res, next) => {
         `Refreshed ${PLATFORM_LABELS[platform]}.`
       );
     } catch (error) {
+      console.error(`[platform:${platform}] refresh failed:`, error);
       return failWithExisting(req.user._id, platform, error, existing, res);
     }
   } catch (error) {
+    console.error(`[platform] refreshPlatform error:`, error);
     next(error);
   }
 };
@@ -195,6 +212,7 @@ const disconnectPlatform = async (req, res, next) => {
       `Disconnected from ${PLATFORM_LABELS[platform]}.`
     );
   } catch (error) {
+    console.error(`[platform] disconnectPlatform error:`, error);
     next(error);
   }
 };

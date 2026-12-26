@@ -83,7 +83,6 @@ const PROFILE_QUERY = `
     }
     userContestRanking(username: $username) {
       rating
-      ranking
       globalRanking
       topPercentage
     }

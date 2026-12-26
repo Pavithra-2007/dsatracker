@@ -45,8 +45,14 @@ const extractHandleFromUrl = (platform, url) => {
     case 'github':
       return segments[0];
     case 'gfg':
-      return segments[0] === 'user' ? segments[1] || null : segments[0];
+      if (segments[0] === 'user' || segments[0] === 'profile') {
+        return segments[1] || null;
+      }
+      return segments[0];
     case 'hackerrank':
+      if (segments[0] === 'profile') {
+        return segments[1] || null;
+      }
       return segments[0];
     default:
       return null;
