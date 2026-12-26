@@ -21,6 +21,7 @@ const contestRoutes = require('./routes/contestRoutes');
 const fetchRoutes = require('./routes/fetchRoutes');
 const syncRoutes = require('./routes/syncRoutes');
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(helmet());
 app.use(cors({
